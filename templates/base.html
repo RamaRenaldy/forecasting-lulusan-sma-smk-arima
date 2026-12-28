@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>{% block title %}Dashboard Peramalan ARIMA — PMB{% endblock %}</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  {% block head %}{% endblock %}
+  <style>
+    .nav-link.active {
+      background-color: rgba(255, 255, 255, 0.2);
+      font-weight: 700;
+      border-bottom: 2px solid #34d399;
+    }
+    .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 5px; vertical-align: middle; }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800 font-sans min-h-screen flex flex-col">
+
+  <header class="bg-indigo-900 text-white shadow-md sticky top-0 z-50">
+    <div class="max-w-7xl mx-auto px-4 py-3 flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+      <div>
+        <h1 class="text-lg font-bold tracking-tight">Dashboard Peramalan ARIMA(1,1,0) — PMB</h1>
+        <p class="text-[11px] text-indigo-200">Proyeksi Calon Lulusan SMA/MA &amp; SMK/MAK Periode 2026–2027</p>
+      </div>
+      <nav class="flex flex-wrap items-center gap-1 text-xs">
+        <a href="/" class="nav-link px-3 py-2 rounded-t-md hover:bg-indigo-800 transition {% if active_page == 'dashboard' %}active{% endif %}">Dashboard ARIMA</a>
+        <a href="/data" class="nav-link px-3 py-2 rounded-t-md hover:bg-indigo-800 transition {% if active_page == 'data' %}active{% endif %}">Data Lulusan</a>
+        <a href="/evaluasi" class="nav-link px-3 py-2 rounded-t-md hover:bg-indigo-800 transition {% if active_page == 'evaluasi' %}active{% endif %}">Pemodelan &amp; Evaluasi</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="max-w-7xl w-full mx-auto px-4 py-5 flex-1">
+    {% block content %}{% endblock %}
+  </main>
+
+  <script>
+    const fmt = (n) => Number(n).toLocaleString('id-ID');
+  </script>
+  {% block scripts %}{% endblock %}
+</body>
+</html>

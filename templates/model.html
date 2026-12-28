@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}Pemodelan — WebGIS MPI ARIMA PMB{% endblock %}
+
+{% block content %}
+<div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+  <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-200 space-y-3">
+    <h2 class="text-base font-bold text-indigo-900">Arsitektur Model ARIMA(1,1,0)</h2>
+    <ul class="text-xs text-slate-700 space-y-2 list-disc pl-4">
+      <li><strong>p = 1 (AutoRegressive):</strong> Prediksi dipengaruhi oleh nilai selisih 1 tahun sebelumnya.</li>
+      <li><strong>d = 1 (Integrated):</strong> Data dilakukan <em>differencing</em> 1 kali agar stasioner.</li>
+      <li><strong>q = 0 (Moving Average):</strong> Tanpa komponen rata-rata bergerak residual.</li>
+      <li><strong>Artefak Deployment:</strong> Disimpan dalam <code>models/model_mpi_arima.pkl</code> untuk inferensi instan di Flask.</li>
+    </ul>
+  </div>
+
+  <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-200 space-y-3">
+    <h2 class="text-base font-bold text-indigo-900">Formula Market Potential Index (MPI)</h2>
+    <p class="text-xs text-slate-600">Seluruh komponen dinormalisasi dengan <strong>Min-Max Scaling</strong> ke rentang 0–100 sebelum dibobot:</p>
+    <div class="bg-slate-50 border border-slate-200 p-3 rounded-lg text-xs font-mono text-slate-800">
+      MPI = (0.50 × Norm_Volume) + (0.30 × Norm_Growth) + (0.20 × Norm_Pipeline)
+    </div>
+    <ul class="text-xs text-slate-700 space-y-1.5">
+      <li><span class="dot" style="background:#dc2626"></span><strong>Tinggi (&gt; 50):</strong> Prioritas Utama &amp; Kemitraan Intensif</li>
+      <li><span class="dot" style="background:#f59e0b"></span><strong>Sedang (25–50):</strong> Kunjungan Terjadwal &amp; Expo Pendidikan</li>
+      <li><span class="dot" style="background:#10b981"></span><strong>Rendah (&le; 25):</strong> Promosi Digital &amp; Beasiswa Daring</li>
+    </ul>
+  </div>
+</div>
+{% endblock %}

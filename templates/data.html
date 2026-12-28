@@ -1,0 +1,165 @@
+{% extends "base.html" %}
+{% block title %}Data Lulusan — WebGIS MPI ARIMA PMB{% endblock %}
+
+{% block content %}
+<div class="space-y-4">
+  <!-- 1. Statistik Deskriptif -->
+  <section class="grid grid-cols-2 md:grid-cols-4 gap-3">
+    <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200">
+      <p class="text-[11px] text-slate-500 font-medium">Rata-rata Aktual 2025 / Prov</p>
+      <p id="stat-mean-2025" class="text-lg font-bold text-slate-900 mt-1">-</p>
+      <p class="text-[10px] text-slate-400 mt-1">Median: <span id="stat-median-2025">-</span></p>
+    </div>
+    <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200">
+      <p class="text-[11px] text-slate-500 font-medium">Std. Deviasi (2025)</p>
+      <p id="stat-std-2025" class="text-lg font-bold text-indigo-900 mt-1">-</p>
+      <p class="text-[10px] text-slate-400 mt-1">Variasi sebaran antar provinsi</p>
+    </div>
+    <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200">
+      <p class="text-[11px] text-slate-500 font-medium">Provinsi Tertinggi (2025)</p>
+      <p id="stat-max-val" class="text-lg font-bold text-emerald-700 mt-1">-</p>
+      <p id="stat-max-prov" class="text-[10px] text-slate-500 mt-1 truncate">-</p>
+    </div>
+    <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200">
+      <p class="text-[11px] text-slate-500 font-medium">Provinsi Terendah (2025)</p>
+      <p id="stat-min-val" class="text-lg font-bold text-rose-700 mt-1">-</p>
+      <p id="stat-min-prov" class="text-[10px] text-slate-500 mt-1 truncate">-</p>
+    </div>
+  </section>
+
+  <!-- 2. EDA -->
+  <section class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+    <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200">
+      <h3 class="text-sm font-bold text-slate-800 mb-1">EDA: Distribusi Kategori Skor MPI</h3>
+      <p class="text-[11px] text-slate-500 mb-3">Jumlah provinsi berdasarkan klaster prioritas potensi pasar PMB.</p>
+      <div class="h-52"><canvas id="edaDistChart"></canvas></div>
+    </div>
+    <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200">
+      <h3 class="text-sm font-bold text-slate-800 mb-1">EDA: Rasio Pertumbuhan 2026 (Growth Rate %)</h3>
+      <p class="text-[11px] text-slate-500 mb-3">Perbandingan 5 provinsi pertumbuhan tertinggi vs terendah.</p>
+      <div class="h-52"><canvas id="edaGrowthChart"></canvas></div>
+    </div>
+  </section>
+
+  <!-- 3. Tabel Dataset + Pagination -->
+  <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-200">
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+      <div>
+        <h2 class="text-base font-bold text-slate-800">Detail Data Calon Lulusan per Provinsi</h2>
+        <p class="text-xs text-slate-500">Data baseline 2025, pipeline kelas XI, serta proyeksi 2026–2027.</p>
+      </div>
+      <div class="flex items-center gap-2">
+        <select id="rows-per-page" class="text-xs border border-slate-300 rounded-lg px-2 py-1.5 bg-white">
+          <option value="10">10 / halaman</option>
+          <option value="20">20 / halaman</option>
+          <option value="100">Semua</option>
+        </select>
+        <input id="search-table-data" type="text" placeholder="Cari provinsi..." class="text-xs border border-slate-300 rounded-lg px-3 py-1.5 w-48" />
+      </div>
+    </div>
+    <div class="overflow-x-auto">
+      <table class="w-full text-xs text-left border-collapse">
+        <thead>
+          <tr class="bg-slate-100 text-slate-700 border-b border-slate-200">
+            <th class="p-2.5">#</th>
+            <th class="p-2.5">Provinsi</th>
+            <th class="p-2.5 text-right">Aktual 2025</th>
+            <th class="p-2.5 text-right">Pipeline XI (2025)</th>
+            <th class="p-2.5 text-right">Prediksi 2026</th>
+            <th class="p-2.5 text-right">Prediksi 2027</th>
+            <th class="p-2.5 text-right">Growth (%)</th>
+            <th class="p-2.5 text-right">MPI Score</th>
+            <th class="p-2.5">Kategori Strategi</th>
+          </tr>
+        </thead>
+        <tbody id="tbody-data" class="divide-y divide-slate-100"></tbody>
+      </table>
+    </div>
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mt-4 pt-3 border-t border-slate-100 text-xs">
+      <span id="page-info" class="text-slate-500">Menampilkan 0 data</span>
+      <div class="flex items-center gap-1.5">
+        <button id="btn-prev" onclick="changePage(-1)" class="px-3 py-1.5 border border-slate-300 rounded-lg hover:bg-slate-50 disabled:opacity-40">← Sebelumnya</button>
+        <span id="page-num" class="px-2 font-semibold text-indigo-900">1 / 1</span>
+        <button id="btn-next" onclick="changePage(1)" class="px-3 py-1.5 border border-slate-300 rounded-lg hover:bg-slate-50 disabled:opacity-40">Selanjutnya →</button>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  let allProvData = [], filteredTableData = [], currentPage = 1, rowsPerPage = 10;
+
+  function renderStatsAndEDA(data) {
+    const vals = data.map(p => p.aktual_2025).sort((a, b) => a - b);
+    const n = vals.length;
+    const mean = vals.reduce((a, b) => a + b, 0) / n;
+    const median = n % 2 === 0 ? (vals[n / 2 - 1] + vals[n / 2]) / 2 : vals[Math.floor(n / 2)];
+    const std = Math.sqrt(vals.reduce((acc, v) => acc + Math.pow(v - mean, 2), 0) / n);
+    const sorted = [...data].sort((a, b) => b.aktual_2025 - a.aktual_2025);
+
+    document.getElementById('stat-mean-2025').innerText = fmt(Math.round(mean));
+    document.getElementById('stat-median-2025').innerText = fmt(Math.round(median));
+    document.getElementById('stat-std-2025').innerText = fmt(Math.round(std));
+    document.getElementById('stat-max-val').innerText = fmt(sorted[0].aktual_2025);
+    document.getElementById('stat-max-prov').innerText = sorted[0].provinsi.replace('PROV. ', '');
+    document.getElementById('stat-min-val').innerText = fmt(sorted[n - 1].aktual_2025);
+    document.getElementById('stat-min-prov').innerText = sorted[n - 1].provinsi.replace('PROV. ', '');
+
+    new Chart(document.getElementById('edaDistChart'), {
+      type: 'bar',
+      data: {
+        labels: ['Tinggi (> 50)', 'Sedang (25–50)', 'Rendah (≤ 25)'],
+        datasets: [{ data: [data.filter(p => p.mpi_score > 50).length, data.filter(p => p.mpi_score > 25 && p.mpi_score <= 50).length, data.filter(p => p.mpi_score <= 25).length], backgroundColor: ['#dc2626', '#f59e0b', '#10b981'], borderRadius: 6 }]
+      },
+      options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true, ticks: { stepSize: 5 } } } }
+    });
+
+    const byGrowth = [...data].sort((a, b) => b.growth_rate - a.growth_rate);
+    const combo = [...byGrowth.slice(0, 5), ...byGrowth.slice(-5)];
+    new Chart(document.getElementById('edaGrowthChart'), {
+      type: 'bar',
+      data: {
+        labels: combo.map(x => x.provinsi.replace('PROV. ', '').slice(0, 12)),
+        datasets: [{ data: combo.map(x => x.growth_rate), backgroundColor: combo.map(x => x.growth_rate >= 0 ? '#4f46e5' : '#e11d48'), borderRadius: 4 }]
+      },
+      options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } }
+    });
+  }
+
+  function renderTableData(list) {
+    filteredTableData = list;
+    const total = list.length;
+    const totalPages = Math.max(1, Math.ceil(total / rowsPerPage));
+    if (currentPage > totalPages) currentPage = totalPages;
+    const start = (currentPage - 1) * rowsPerPage;
+    const end = Math.min(start + rowsPerPage, total);
+
+    document.getElementById('tbody-data').innerHTML = list.slice(start, end).map(p => `
+      <tr class="hover:bg-slate-50">
+        <td class="p-2.5">${p.peringkat}</td>
+        <td class="p-2.5 font-medium">${p.provinsi}</td>
+        <td class="p-2.5 text-right">${fmt(p.aktual_2025)}</td>
+        <td class="p-2.5 text-right">${fmt(p.pipeline_xi_2025)}</td>
+        <td class="p-2.5 text-right font-semibold text-indigo-900">${fmt(p.prediksi_2026)}</td>
+        <td class="p-2.5 text-right">${fmt(p.prediksi_2027)}</td>
+        <td class="p-2.5 text-right ${p.growth_rate >= 0 ? 'text-emerald-600' : 'text-rose-600'}">${p.growth_rate.toFixed(2)}%</td>
+        <td class="p-2.5 text-right font-bold">${p.mpi_score.toFixed(2)}</td>
+        <td class="p-2.5 text-[11px]">${p.kategori_label}</td>
+      </tr>`).join('');
+
+    document.getElementById('page-info').innerText = total === 0 ? 'Menampilkan 0 data' : `Menampilkan ${start + 1}–${end} dari ${total} data`;
+    document.getElementById('page-num').innerText = `${currentPage} / ${totalPages}`;
+    document.getElementById('btn-prev').disabled = currentPage <= 1;
+    document.getElementById('btn-next').disabled = currentPage >= totalPages;
+  }
+
+  function changePage(delta) { currentPage += delta; renderTableData(filteredTableData); }
+
+  document.getElementById('rows-per-page').addEventListener('change', (e) => { rowsPerPage = Number(e.target.value); currentPage = 1; renderTableData(filteredTableData); });
+  document.getElementById('search-table-data').addEventListener('input', (e) => { currentPage = 1; renderTableData(allProvData.filter(p => p.provinsi.toLowerCase().includes(e.target.value.toLowerCase()))); });
+
+  fetch('/api/provinsi').then(r => r.json()).then(d => { allProvData = d; renderStatsAndEDA(d); renderTableData(d); });
+</script>
+{% endblock %}

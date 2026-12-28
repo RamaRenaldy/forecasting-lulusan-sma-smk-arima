@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>WebGIS Market Potential Index (MPI) - ARIMA PMB</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Leaflet CSS & JS -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    #map { height: 560px; width: 100%; border-radius: 0.75rem; z-index: 1; }
+    .legend-box { background: white; padding: 10px 14px; border-radius: 8px; box-shadow: 0 2px 8px rgba(0,0,0,0.15); font-size: 12px; line-height: 1.6; }
+    .dot { display: inline-block; width: 12px; height: 12px; border-radius: 50%; margin-right: 6px; vertical-align: middle; }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800 font-sans">
+
+  <!-- Header -->
+  <header class="bg-indigo-900 text-white shadow-md">
+    <div class="max-w-7xl mx-auto px-4 py-4 flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+      <div>
+        <h1 class="text-xl font-bold tracking-tight">WebGIS Market Potential Index (MPI) — PMB</h1>
+        <p class="text-xs text-indigo-200">Proyeksi Calon Lulusan SMA/MA & SMK/MAK Berbasis ARIMA(1,1,0) | Periode 2026–2027</p>
+      </div>
+      <div class="flex items-center gap-2">
+        <a href="/api/download" class="bg-emerald-500 hover:bg-emerald-600 text-white text-xs font-semibold px-3 py-2 rounded-lg transition">
+          Unduh Excel Hasil
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-7xl mx-auto px-4 py-5 space-y-5">
+
+    <!-- KPI Cards -->
+    <section class="grid grid-cols-1 md:grid-cols-3 gap-4">
+      <!-- Kotak 1: Baseline Lulusan 2025 -->
+      <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200">
+        <p class="text-xs text-slate-500 font-medium">Baseline Calon Lulusan 2025</p>
+        <p id="kpi-2025" class="text-2xl font-bold text-slate-900 mt-1">-</p>
+        <div class="mt-2 pt-2 border-t border-slate-100 flex items-center justify-between text-xs text-slate-600">
+          <span>SMA/MA: <strong id="kpi-sma-2025" class="text-slate-800">-</strong></span>
+          <span>SMK/MAK: <strong id="kpi-smk-2025" class="text-slate-800">-</strong></span>
+        </div>
+      </div>
+
+      <!-- Kotak 2: Prediksi Lulusan 2026 + Persentase Naik/Turun -->
+      <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200">
+        <p class="text-xs text-slate-500 font-medium">Prediksi Calon Lulusan 2026</p>
+        <div class="flex items-baseline gap-2 mt-1">
+          <p id="kpi-2026" class="text-2xl font-bold text-indigo-900">-</p>
+          <span id="kpi-trend-badge" class="text-xs font-semibold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700">-</span>
+        </div>
+        <p id="kpi-trend-text" class="mt-2 pt-2 border-t border-slate-100 text-xs text-slate-600">-</p>
+      </div>
+
+      <!-- Kotak 3: Cakupan Wilayah -->
+      <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200">
+        <p class="text-xs text-slate-500 font-medium">Cakupan Wilayah</p>
+        <p id="kpi-wilayah" class="text-2xl font-bold text-slate-800 mt-1">38 Prov / 514 Kab</p>
+        <p class="mt-2 pt-2 border-t border-slate-100 text-xs text-slate-600">Data gabungan Negeri &amp; Swasta domestik</p>
+      </div>
+    </section>
+
+    <!-- Main Grid: Map + Side Panel -->
+    <section class="grid grid-cols-1 lg:grid-cols-3 gap-5">
+
+      <!-- WebGIS Map -->
+      <div class="lg:col-span-2 bg-white p-4 rounded-xl shadow-sm border border-slate-200 space-y-3">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <h2 class="font-semibold text-slate-800">Peta Persebaran Potensi Pasar (MPI 2026)</h2>
+          <div class="flex flex-wrap items-center gap-2">
+            <select id="filter-kategori" class="text-xs border border-slate-300 rounded-lg px-2.5 py-1.5 bg-white">
+              <option value="semua">Semua Kategori</option>
+              <option value="tinggi">Potensi Tinggi (&gt; 50)</option>
+              <option value="sedang">Potensi Sedang (25–50)</option>
+              <option value="rendah">Potensi Rendah (&le; 25)</option>
+            </select>
+            <input id="search-prov" type="text" placeholder="Cari provinsi..." class="text-xs border border-slate-300 rounded-lg px-2.5 py-1.5 w-40" />
+          </div>
+        </div>
+        <div id="map"></div>
+      </div>
+
+      <!-- Detail & Chart Panel -->
+      <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200 flex flex-col justify-between space-y-4">
+        <div>
+          <h2 class="font-semibold text-slate-800 mb-2">Top 10 Provinsi (Skor MPI)</h2>
+          <div class="h-64">
+            <canvas id="topProvChart"></canvas>
+          </div>
+        </div>
+        <div class="border-t border-slate-100 pt-3">
+          <h3 id="detail-title" class="text-sm font-bold text-indigo-900">Klik marker provinsi di peta</h3>
+          <p class="text-xs text-slate-500 mb-2">Untuk melihat detail Kabupaten/Kota dengan MPI tertinggi.</p>
+          <div id="kab-list" class="max-h-48 overflow-y-auto text-xs space-y-1.5 pr-1"></div>
+        </div>
+      </div>
+
+    </section>
+    
+    <!-- Footer Kanan Bawah: Metrik Error Evaluasi Model -->
+    <footer class="flex justify-end pt-1">
+      <div class="bg-white px-4 py-2.5 rounded-xl shadow-sm border border-slate-200 flex flex-wrap items-center gap-4 text-xs">
+        <span class="text-slate-500 font-medium">Evaluasi Error Backtesting 2025:</span>
+        <span>MAPE: <strong id="footer-mape" class="text-emerald-600">-</strong></span>
+        <span class="text-slate-300">|</span>
+        <span>RMSE: <strong id="footer-rmse" class="text-slate-800">-</strong></span>
+      </div>
+    </footer>
+  </main>
+
+  <script>
+    const fmt = (n) => Number(n).toLocaleString('id-ID');
+
+    // Inisialisasi Peta Leaflet berpusat di Indonesia
+    const map = L.map('map').setView([-2.5489, 118.0149], 5);
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      attribution: '&copy; OpenStreetMap contributors',
+      maxZoom: 19
+    }).addTo(map);
+
+    // Legenda Peta
+    const legend = L.control({ position: 'bottomright' });
+    legend.onAdd = function () {
+      const div = L.DomUtil.create('div', 'legend-box');
+      div.innerHTML = `
+        <div class="font-semibold mb-1">Kategori Skor MPI</div>
+        <div><span class="dot" style="background:#dc2626"></span>Tinggi (&gt; 50) — Prioritas Utama</div>
+        <div><span class="dot" style="background:#f59e0b"></span>Sedang (25–50) — Expo Terjadwal</div>
+        <div><span class="dot" style="background:#10b981"></span>Rendah (&le; 25) — Promosi Digital</div>
+      `;
+      return div;
+    };
+    legend.addTo(map);
+
+    let markersLayer = L.layerGroup().addTo(map);
+    let topChart = null;
+
+    async function loadRingkasan() {
+      const res = await fetch('/api/ringkasan');
+      const d = await res.json();
+
+      // Baseline 2025
+      document.getElementById('kpi-2025').innerText = fmt(d.total_aktual_2025);
+      document.getElementById('kpi-sma-2025').innerText = fmt(d.lulusan_sma_2025);
+      document.getElementById('kpi-smk-2025').innerText = fmt(d.lulusan_smk_2025);
+
+      // Prediksi 2026 & persentase perubahan
+      document.getElementById('kpi-2026').innerText = fmt(d.total_prediksi_2026);
+      const isUp = d.selisih_2026 >= 0;
+      const badge = document.getElementById('kpi-trend-badge');
+      badge.innerText = `${isUp ? '▲ +' : '▼ '}${d.persen_2026.toFixed(2)}%`;
+      badge.className = isUp
+        ? 'text-xs font-semibold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700'
+        : 'text-xs font-semibold px-2 py-0.5 rounded-full bg-rose-50 text-rose-700';
+      document.getElementById('kpi-trend-text').innerText =
+        `${isUp ? 'Naik' : 'Turun'} ${fmt(Math.abs(d.selisih_2026))} siswa dari baseline 2025`;
+
+      // Cakupan Wilayah
+      document.getElementById('kpi-wilayah').innerText = `${d.total_provinsi} Prov / ${d.total_kabkota} Kab`;
+
+      // Footer Kanan Bawah: Error Metrics
+      document.getElementById('footer-mape').innerText = `${Number(d.mape_nasional).toFixed(2)}%`;
+      document.getElementById('footer-rmse').innerText = `${fmt(Math.round(d.rmse_nasional))} siswa`;
+    }
+
+    async function loadKabupaten(provNama) {
+      document.getElementById('detail-title').innerText = provNama;
+      const res = await fetch(`/api/kabupaten?provinsi=${encodeURIComponent(provNama)}`);
+      const list = await res.json();
+      const container = document.getElementById('kab-list');
+      if (!list.length) {
+        container.innerHTML = '<div class="text-slate-400">Tidak ada data kabupaten/kota.</div>';
+        return;
+      }
+      container.innerHTML = list.slice(0, 10).map((k, i) => `
+        <div class="flex justify-between items-center bg-slate-50 px-2.5 py-1.5 rounded border border-slate-100">
+          <span class="truncate pr-2 font-medium">${i + 1}. ${k['Kota/Kab']}</span>
+          <span class="text-indigo-700 font-semibold whitespace-nowrap">MPI ${Number(k['MPI_Score']).toFixed(2)}</span>
+        </div>
+      `).join('');
+    }
+
+    async function loadProvinsi() {
+      const kategori = document.getElementById('filter-kategori').value;
+      const q = document.getElementById('search-prov').value;
+      const res = await fetch(`/api/provinsi?kategori=${encodeURIComponent(kategori)}&q=${encodeURIComponent(q)}`);
+      const data = await res.json();
+
+      markersLayer.clearLayers();
+      data.forEach(p => {
+        const radius = Math.max(7, (p.mpi_score / 100) * 28);
+        const marker = L.circleMarker([p.lat, p.lon], {
+          radius: radius,
+          fillColor: p.warna,
+          color: '#ffffff',
+          weight: 2,
+          opacity: 1,
+          fillOpacity: 0.85
+        }).addTo(markersLayer);
+
+        marker.bindPopup(`
+          <div style="min-width:210px; font-size:12px;">
+            <div style="font-weight:700; color:#1e1b4b; margin-bottom:4px;">#${p.peringkat} ${p.provinsi}</div>
+            <div><b>MPI Score:</b> ${p.mpi_score.toFixed(2)}</div>
+            <div><b>Prediksi 2026:</b> ${fmt(p.prediksi_2026)} siswa</div>
+            <div><b>Prediksi 2027:</b> ${fmt(p.prediksi_2027)} siswa</div>
+            <div><b>Growth Rate:</b> ${p.growth_rate.toFixed(2)}%</div>
+            <div><b>Pipeline XI (2025):</b> ${fmt(p.pipeline_xi_2025)} siswa</div>
+            <div style="margin-top:4px; color:#475569;"><i>${p.kategori_label}</i></div>
+          </div>
+        `);
+        marker.on('click', () => loadKabupaten(p.provinsi));
+      });
+
+      // Update Top 10 Chart
+      const top10 = data.slice(0, 10);
+      const labels = top10.map(x => x.provinsi.replace('PROV. ', ''));
+      const values = top10.map(x => x.mpi_score);
+      const colors = top10.map(x => x.warna);
+
+      if (topChart) topChart.destroy();
+      const ctx = document.getElementById('topProvChart').getContext('2d');
+      topChart = new Chart(ctx, {
+        type: 'bar',
+        data: {
+          labels: labels,
+          datasets: [{
+            label: 'Skor MPI',
+            data: values,
+            backgroundColor: colors,
+            borderRadius: 4
+          }]
+        },
+        options: {
+          indexAxis: 'y',
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { display: false } },
+          scales: { x: { beginAtZero: true, max: 100 } }
+        }
+      });
+    }
+
+    document.getElementById('filter-kategori').addEventListener('change', loadProvinsi);
+    document.getElementById('search-prov').addEventListener('input', loadProvinsi);
+
+    loadRingkasan();
+    loadProvinsi();
+  </script>
+</body>
+</html>

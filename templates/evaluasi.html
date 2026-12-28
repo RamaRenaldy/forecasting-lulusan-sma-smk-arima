@@ -1,0 +1,166 @@
+{% extends "base.html" %}
+{% block title %}Pemodelan &amp; Evaluasi — WebGIS MPI ARIMA PMB{% endblock %}
+
+{% block content %}
+<div class="space-y-5">
+
+  <!-- 1. PALING ATAS: Ringkasan Hasil Evaluasi (Error) -->
+  <section class="grid grid-cols-2 md:grid-cols-4 gap-3">
+    <div class="bg-white p-4 rounded-xl shadow-sm border border-emerald-200">
+      <p class="text-[11px] text-emerald-700 font-medium">MAPE Nasional (Error)</p>
+      <p id="eval-mape" class="text-2xl font-bold text-emerald-700 mt-1">-</p>
+      <p class="text-[10px] text-slate-500 mt-1">Kategori: <strong>Sangat Baik</strong> (&lt; 10%)</p>
+    </div>
+    <div class="bg-white p-4 rounded-xl shadow-sm border border-indigo-200">
+      <p class="text-[11px] text-indigo-700 font-medium">Akurasi Model</p>
+      <p id="eval-akurasi" class="text-2xl font-bold text-indigo-900 mt-1">-</p>
+      <p class="text-[10px] text-slate-500 mt-1">100% − MAPE Nasional</p>
+    </div>
+    <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200">
+      <p class="text-[11px] text-slate-500 font-medium">RMSE Nasional</p>
+      <p id="eval-rmse" class="text-2xl font-bold text-slate-800 mt-1">-</p>
+      <p class="text-[10px] text-slate-500 mt-1">Rata-rata simpangan (siswa)</p>
+    </div>
+    <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200">
+      <p class="text-[11px] text-slate-500 font-medium">Wilayah Uji Backtesting</p>
+      <p id="eval-prov" class="text-2xl font-bold text-slate-800 mt-1">-</p>
+      <p class="text-[10px] text-slate-500 mt-1">Data uji tahun aktual 2025</p>
+    </div>
+  </section>
+
+  <!-- 2. TENGAH: Detail Pemodelan ARIMA & Formula MPI -->
+  <section class="grid grid-cols-1 md:grid-cols-2 gap-4">
+    <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-200 space-y-3">
+      <h2 class="text-base font-bold text-indigo-900">Arsitektur Model ARIMA(1,1,0)</h2>
+      <ul class="text-xs text-slate-700 space-y-2 list-disc pl-4">
+        <li><strong>p = 1 (AutoRegressive):</strong> Prediksi dipengaruhi oleh nilai selisih 1 tahun sebelumnya.</li>
+        <li><strong>d = 1 (Integrated):</strong> Data dilakukan <em>differencing</em> 1 kali agar stasioner.</li>
+        <li><strong>q = 0 (Moving Average):</strong> Tanpa komponen rata-rata bergerak residual.</li>
+        <li><strong>Artefak Deployment:</strong> Disimpan dalam <code>models/model_mpi_arima.pkl</code> untuk inferensi instan di Flask.</li>
+      </ul>
+    </div>
+
+    <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-200 space-y-3">
+      <h2 class="text-base font-bold text-indigo-900">Formula Market Potential Index (MPI)</h2>
+      <p class="text-xs text-slate-600">Seluruh komponen dinormalisasi dengan <strong>Min-Max Scaling</strong> ke rentang 0–100 sebelum dibobot:</p>
+      <div class="bg-slate-50 border border-slate-200 p-3 rounded-lg text-xs font-mono text-slate-800">
+        MPI = (0.50 × Norm_Volume) + (0.30 × Norm_Growth) + (0.20 × Norm_Pipeline)
+      </div>
+      <ul class="text-xs text-slate-700 space-y-1.5">
+        <li><span class="dot" style="background:#dc2626"></span><strong>Tinggi (&gt; 50):</strong> Prioritas Utama &amp; Kemitraan Intensif</li>
+        <li><span class="dot" style="background:#f59e0b"></span><strong>Sedang (25–50):</strong> Kunjungan Terjadwal &amp; Expo Pendidikan</li>
+        <li><span class="dot" style="background:#10b981"></span><strong>Rendah (&le; 25):</strong> Promosi Digital &amp; Beasiswa Daring</li>
+      </ul>
+    </div>
+  </section>
+
+  <!-- 3. BAWAH: Tabel Hasil Evaluasi Backtesting + Pagination -->
+  <section class="bg-white p-5 rounded-xl shadow-sm border border-slate-200">
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+      <div>
+        <h2 class="text-base font-bold text-slate-800">Detail Evaluasi Backtesting 2025 per Provinsi</h2>
+        <p class="text-xs text-slate-500">Model dilatih pada data historis hingga 2024, lalu diuji untuk memprediksi angka aktual 2025.</p>
+      </div>
+      <div class="flex items-center gap-2">
+        <select id="eval-rows-per-page" class="text-xs border border-slate-300 rounded-lg px-2 py-1.5 bg-white">
+          <option value="10">10 / halaman</option>
+          <option value="20">20 / halaman</option>
+          <option value="100">Semua</option>
+        </select>
+        <input id="search-table-eval" type="text" placeholder="Cari provinsi..." class="text-xs border border-slate-300 rounded-lg px-3 py-1.5 w-48" />
+      </div>
+    </div>
+
+    <div class="overflow-x-auto">
+      <table class="w-full text-xs text-left border-collapse">
+        <thead>
+          <tr class="bg-slate-100 text-slate-700 border-b border-slate-200">
+            <th class="p-2.5">#</th>
+            <th class="p-2.5">Provinsi</th>
+            <th class="p-2.5 text-right">Aktual 2025</th>
+            <th class="p-2.5 text-right">Prediksi Backtest 2025</th>
+            <th class="p-2.5 text-right">Error (APE %)</th>
+            <th class="p-2.5">Kualitas Prediksi</th>
+          </tr>
+        </thead>
+        <tbody id="tbody-evaluasi" class="divide-y divide-slate-100"></tbody>
+      </table>
+    </div>
+
+    <!-- Kontrol Pagination -->
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mt-4 pt-3 border-t border-slate-100 text-xs">
+      <span id="eval-page-info" class="text-slate-500">Menampilkan 0 data</span>
+      <div class="flex items-center gap-1.5">
+        <button id="eval-btn-prev" onclick="changeEvalPage(-1)" class="px-3 py-1.5 border border-slate-300 rounded-lg hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed">← Sebelumnya</button>
+        <span id="eval-page-num" class="px-2 font-semibold text-indigo-900">1 / 1</span>
+        <button id="eval-btn-next" onclick="changeEvalPage(1)" class="px-3 py-1.5 border border-slate-300 rounded-lg hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed">Selanjutnya →</button>
+      </div>
+    </div>
+  </section>
+
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  let allEvalData = [], filteredEvalData = [], evalCurrentPage = 1, evalRowsPerPage = 10;
+
+  function renderEvalTable(list) {
+    filteredEvalData = list;
+    const total = list.length;
+    const totalPages = Math.max(1, Math.ceil(total / evalRowsPerPage));
+    if (evalCurrentPage > totalPages) evalCurrentPage = totalPages;
+
+    const start = (evalCurrentPage - 1) * evalRowsPerPage;
+    const end = Math.min(start + evalRowsPerPage, total);
+
+    document.getElementById('tbody-evaluasi').innerHTML = list.slice(start, end).map((e, idx) => `
+      <tr class="hover:bg-slate-50">
+        <td class="p-2.5">${start + idx + 1}</td>
+        <td class="p-2.5 font-medium">${e.Provinsi}</td>
+        <td class="p-2.5 text-right">${fmt(e.Aktual_2025)}</td>
+        <td class="p-2.5 text-right">${fmt(e.Prediksi_Backtest_2025)}</td>
+        <td class="p-2.5 text-right font-semibold ${e['APE_%'] < 5 ? 'text-emerald-600' : (e['APE_%'] < 10 ? 'text-amber-600' : 'text-rose-600')}">${Number(e['APE_%']).toFixed(2)}%</td>
+        <td class="p-2.5">${e['APE_%'] < 5 ? 'Sangat Akurat' : (e['APE_%'] < 10 ? 'Baik' : 'Cukup')}</td>
+      </tr>`).join('');
+
+    document.getElementById('eval-page-info').innerText =
+      total === 0 ? 'Menampilkan 0 data' : `Menampilkan ${start + 1}–${end} dari ${total} data`;
+    document.getElementById('eval-page-num').innerText = `${evalCurrentPage} / ${totalPages}`;
+    document.getElementById('eval-btn-prev').disabled = evalCurrentPage <= 1;
+    document.getElementById('eval-btn-next').disabled = evalCurrentPage >= totalPages;
+  }
+
+  function changeEvalPage(delta) {
+    evalCurrentPage += delta;
+    renderEvalTable(filteredEvalData);
+  }
+
+  document.getElementById('eval-rows-per-page').addEventListener('change', (e) => {
+    evalRowsPerPage = Number(e.target.value);
+    evalCurrentPage = 1;
+    renderEvalTable(filteredEvalData);
+  });
+
+  document.getElementById('search-table-eval').addEventListener('input', (e) => {
+    const q = e.target.value.toLowerCase();
+    evalCurrentPage = 1;
+    renderEvalTable(allEvalData.filter(item => item.Provinsi.toLowerCase().includes(q)));
+  });
+
+  Promise.all([
+    fetch('/api/ringkasan').then(r => r.json()),
+    fetch('/api/evaluasi').then(r => r.json())
+  ]).then(([ring, evalData]) => {
+    // Isi kartu evaluasi paling atas
+    document.getElementById('eval-mape').innerText = `${Number(ring.mape_nasional).toFixed(2)}%`;
+    document.getElementById('eval-akurasi').innerText = `${(100 - Number(ring.mape_nasional)).toFixed(2)}%`;
+    document.getElementById('eval-rmse').innerText = fmt(Math.round(ring.rmse_nasional));
+    document.getElementById('eval-prov').innerText = `${ring.total_provinsi} Prov`;
+
+    // Isi tabel evaluasi
+    allEvalData = evalData;
+    renderEvalTable(allEvalData);
+  });
+</script>
+{% endblock %}
